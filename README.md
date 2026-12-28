@@ -38,6 +38,9 @@ Kor is a tool to discover unused Kubernetes resources. Currently, Kor can identi
 - RoleBindings
 - VolumeAttachments
 - PriorityClasses
+
+It can also find unused resources of these CRDs (opt-in, see [Supported CRDs](#supported-crds)):
+
 - ServiceMonitors (Prometheus Operator)
 
 > **Looking for cost analysis and multi-cluster management?** Check out [KorPro](#korpro), our cloud-based platform built on top of Kor.
@@ -178,16 +181,6 @@ To use a specific subcommand, run `kor [subcommand] [flags]`.
 kor all --include-namespaces my-namespace
 ```
 
-#### CRD-backed resources
-
-Resources that are defined by CRDs, such as ServiceMonitors, are not part of `kor all` and `kor exporter` by default. Use `--include-crds` to add them:
-
-```sh
-kor all --include-crds
-```
-
-The flag is not needed when you name the resource, for example `kor servicemonitor` or `kor configmap,servicemonitor`. CRDs themselves (`kor crd`) are always part of `kor all`.
-
 For more information about each subcommand and its available flags, you can use the `--help` flag.
 
 ```sh
@@ -218,13 +211,30 @@ kor [subcommand] --help
 | Roles           | Roles not used in RoleBinding                                                                                                                                                                                                     |                                                                                                                                                                       |
 | Secrets         | Secrets not used in the following places:<br/>- Pods<br/>- Containers<br/>- Secrets used through volumes<br/>- Secrets used through environment variables<br/>- Secrets used by Ingress TLS<br/>- Secrets used by ServiceAccounts<br/>- Secrets referenced by CSI PersistentVolumes | Secrets referenced by custom resources or controller-specific Ingress annotations such as `nginx.ingress.kubernetes.io/auth-secret`. |
 | ServiceAccounts | ServiceAccounts unused by Pods<br/>ServiceAccounts unused by RoleBinding or ClusterRoleBinding                                                                                                                                    |                                                                                                                                                                       |
-| ServiceMonitors | ServiceMonitors that do not select any Service<br/>ServiceMonitors whose endpoint ports do not exist on any selected Service<br/>(only with `--include-crds` in `kor all`) | |
 | Services        | Services with no endpoints                                                                                                                                                                                                        |                                                                                                                                                                       |
 | StatefulSets    | StatefulSets with no replicas                                                                                                                                                                                                     |                                                                                                                                                                       |
 | StorageClasses  | StorageClasses not used by any PVs / PVCs                                                                                                                                                                                         |                                                                                                                                                                       |
 | VolumeAttachments | VolumeAttachments referencing a non-existent Node, PV, or CSIDriver                                                                                                                                                               |
 
 Resources of these types that are stuck in deletion on finalizers are also reported, with the reason `Pending deletion waiting for finalizers`.
+
+### Supported CRDs
+
+Kor also finds unused resources that are defined by CRDs:
+
+| Resource        | CRD                                   | What it looks for | Known False Positives ⚠️ |
+| --------------- | ------------------------------------- | ----------------- | ------------------------ |
+| ServiceMonitors | `servicemonitors.monitoring.coreos.com` (Prometheus Operator) | ServiceMonitors that do not select any Service<br/>ServiceMonitors whose endpoint ports do not exist on any selected Service | |
+
+As with built-in resources, those stuck in deletion on finalizers are also reported.
+
+These resources are not part of `kor all` and `kor exporter` by default. Use `--include-crds` to add them:
+
+```sh
+kor all --include-crds
+```
+
+The flag is not needed when you name the resource, for example `kor servicemonitor` or `kor configmap,servicemonitor`. CRDs themselves (`kor crd`) are always part of `kor all`.
 
 ### Deleting Unused resources
 
