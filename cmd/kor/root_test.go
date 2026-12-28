@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+
+	"github.com/yonahd/kor/cmd/kor/flags"
 )
 
 func TestShouldSkipKubeInitialization(t *testing.T) {
@@ -67,7 +69,7 @@ func TestRunContextTimeout(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			saveRunState(t)
-			opts.Timeout = c.timeout
+			flags.Opts.Timeout = c.timeout
 
 			cmd := &cobra.Command{Use: c.cmdName}
 			cmd.SetContext(context.Background())
@@ -86,17 +88,17 @@ func TestRunContextTimeout(t *testing.T) {
 
 func saveRunState(t *testing.T) {
 	t.Helper()
-	prevTimeout, prevCancel, prevCtx := opts.Timeout, cancelRunTimeout, runCtx
+	prevTimeout, prevCancel, prevCtx := flags.Opts.Timeout, cancelRunTimeout, runCtx
 	t.Cleanup(func() {
 		cancelRunTimeout()
-		opts.Timeout, cancelRunTimeout, runCtx = prevTimeout, prevCancel, prevCtx
+		flags.Opts.Timeout, cancelRunTimeout, runCtx = prevTimeout, prevCancel, prevCtx
 	})
 }
 
 func TestIncompleteRunError(t *testing.T) {
 	t.Run("run finished in time", func(t *testing.T) {
 		saveRunState(t)
-		opts.Timeout = time.Minute
+		flags.Opts.Timeout = time.Minute
 		cmd := &cobra.Command{Use: "configmap"}
 		cmd.SetContext(context.Background())
 		runContext(cmd)
@@ -108,7 +110,7 @@ func TestIncompleteRunError(t *testing.T) {
 
 	t.Run("run timed out", func(t *testing.T) {
 		saveRunState(t)
-		opts.Timeout = time.Millisecond
+		flags.Opts.Timeout = time.Millisecond
 		cmd := &cobra.Command{Use: "configmap"}
 		cmd.SetContext(context.Background())
 		ctx := runContext(cmd)
@@ -122,7 +124,7 @@ func TestIncompleteRunError(t *testing.T) {
 
 	t.Run("run interrupted", func(t *testing.T) {
 		saveRunState(t)
-		opts.Timeout = 0
+		flags.Opts.Timeout = 0
 		parent, cancel := context.WithCancel(context.Background())
 		cmd := &cobra.Command{Use: "configmap"}
 		cmd.SetContext(parent)
