@@ -19,8 +19,9 @@ var secretCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		outputFormat, opts := flags.OutputFormat, flags.Opts
 		clientset := core.GetKubeClient(flags.Kubeconfig)
+		dynamicClient := core.GetDynamicClient(flags.Kubeconfig)
 
-		if response, err := resources.GetUnusedSecrets(flags.FilterOptions, clientset, outputFormat, opts); err != nil {
+		if response, err := resources.GetUnusedSecrets(flags.FilterOptions, clientset, dynamicClient, outputFormat, opts); err != nil {
 			fmt.Println(err)
 		} else {
 			utils.PrintLogo(outputFormat, opts.ClusterName)

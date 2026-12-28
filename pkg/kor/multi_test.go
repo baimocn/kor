@@ -70,7 +70,7 @@ func TestRetrieveNamespaceDiff(t *testing.T) {
 	resourceList := []string{"cm", "pdb", "deployment"}
 	filterOpts := &filters.Options{}
 
-	namespaceDiff := retrieveNamespaceDiffs(resources.NamespacedCollectors(clientset, filterOpts, common.Opts{}), testutils.TestNamespace, resourceList)
+	namespaceDiff := retrieveNamespaceDiffs(resources.NamespacedCollectors(clientset, testutils.CreateTestServiceMonitorClient(), filterOpts, common.Opts{}), testutils.TestNamespace, resourceList)
 
 	if len(namespaceDiff) != 3 {
 		t.Fatalf("Expected 3 diffs, got %d", len(namespaceDiff))
@@ -103,7 +103,7 @@ func TestGetUnusedMulti(t *testing.T) {
 		GroupBy:       "namespace",
 	}
 
-	output, err := GetUnusedMulti(resourceList, &filters.Options{}, clientset, nil, nil, "json", opts)
+	output, err := GetUnusedMulti(resourceList, &filters.Options{}, clientset, nil, testutils.CreateTestServiceMonitorClient(), "json", opts)
 
 	if err != nil {
 		t.Fatalf("Error calling GetUnusedMulti: %v", err)
@@ -144,7 +144,7 @@ func TestGetUnusedMultiGroupByResource(t *testing.T) {
 		GroupBy:       "resource",
 	}
 
-	output, err := GetUnusedMulti(resourceList, &filters.Options{}, clientset, nil, nil, "json", opts)
+	output, err := GetUnusedMulti(resourceList, &filters.Options{}, clientset, nil, testutils.CreateTestServiceMonitorClient(), "json", opts)
 	if err != nil {
 		t.Fatalf("Error calling GetUnusedMulti: %v", err)
 	}
@@ -228,7 +228,7 @@ func TestGetUnusedMultiWithMultipleResources(t *testing.T) {
 		GroupBy:       "namespace",
 	}
 
-	output, err := GetUnusedMulti(resourceList, &filters.Options{}, clientset, nil, nil, "json", opts)
+	output, err := GetUnusedMulti(resourceList, &filters.Options{}, clientset, nil, testutils.CreateTestServiceMonitorClient(), "json", opts)
 
 	if err != nil {
 		t.Fatalf("Error calling GetUnusedMulti: %v", err)
@@ -393,7 +393,7 @@ func TestGetUnusedMultiWithNonNamespacedResources(t *testing.T) {
 		GroupBy:       "namespace",
 	}
 
-	output, err := GetUnusedMulti("configmap,persistentvolume,priorityclass", &filters.Options{}, clientset, nil, nil, "json", opts)
+	output, err := GetUnusedMulti("configmap,persistentvolume,priorityclass", &filters.Options{}, clientset, nil, testutils.CreateTestServiceMonitorClient(), "json", opts)
 	if err != nil {
 		t.Fatalf("Error calling GetUnusedMulti: %v", err)
 	}
@@ -573,7 +573,7 @@ func TestGetUnusedMultiDeletesEachResourceOnce(t *testing.T) {
 			clientset.ClearActions()
 
 			opts := common.Opts{DeleteFlag: true, NoInteractive: true, GroupBy: "namespace"}
-			if _, err := GetUnusedMulti(tc.kinds, &filters.Options{}, clientset, nil, nil, "json", opts); err != nil {
+			if _, err := GetUnusedMulti(tc.kinds, &filters.Options{}, clientset, nil, testutils.CreateTestServiceMonitorClient(), "json", opts); err != nil {
 				t.Fatalf("Error calling GetUnusedMulti: %v", err)
 			}
 
@@ -600,7 +600,7 @@ func TestGetUnusedMultiNeverMutatesDisplayNames(t *testing.T) {
 	clientset.ClearActions()
 
 	opts := common.Opts{DeleteFlag: true, NoInteractive: true, GroupBy: "namespace"}
-	if _, err := GetUnusedMulti("cm", &filters.Options{}, clientset, nil, nil, "json", opts); err != nil {
+	if _, err := GetUnusedMulti("cm", &filters.Options{}, clientset, nil, testutils.CreateTestServiceMonitorClient(), "json", opts); err != nil {
 		t.Fatalf("Error calling GetUnusedMulti: %v", err)
 	}
 
@@ -651,7 +651,7 @@ func TestGetUnusedMultiRepeatedKinds(t *testing.T) {
 			clientset := createTestMultiResources(t)
 			clientset.ClearActions()
 			opts := common.Opts{DeleteFlag: true, NoInteractive: true, GroupBy: "namespace"}
-			if _, err := GetUnusedMulti(tc.kinds, &filters.Options{}, clientset, nil, nil, "json", opts); err != nil {
+			if _, err := GetUnusedMulti(tc.kinds, &filters.Options{}, clientset, nil, testutils.CreateTestServiceMonitorClient(), "json", opts); err != nil {
 				t.Fatalf("Error calling GetUnusedMulti: %v", err)
 			}
 			if got, want := mutationNames(clientset, "configmaps"), []string{"delete:configmap-1"}; !reflect.DeepEqual(got, want) {
@@ -662,7 +662,7 @@ func TestGetUnusedMultiRepeatedKinds(t *testing.T) {
 		t.Run(tc.name+"/group by resource", func(t *testing.T) {
 			clientset := createTestMultiResources(t)
 			opts := common.Opts{GroupBy: "resource"}
-			output, err := GetUnusedMulti(tc.kinds, &filters.Options{}, clientset, nil, nil, "json", opts)
+			output, err := GetUnusedMulti(tc.kinds, &filters.Options{}, clientset, nil, testutils.CreateTestServiceMonitorClient(), "json", opts)
 			if err != nil {
 				t.Fatalf("Error calling GetUnusedMulti: %v", err)
 			}
@@ -685,7 +685,7 @@ func TestGetUnusedMultiRepeatedKinds(t *testing.T) {
 		}
 		clientset.ClearActions()
 		opts := common.Opts{DeleteFlag: true, NoInteractive: true, GroupBy: "namespace"}
-		if _, err := GetUnusedMulti("pv,persistentvolumes", &filters.Options{}, clientset, nil, nil, "json", opts); err != nil {
+		if _, err := GetUnusedMulti("pv,persistentvolumes", &filters.Options{}, clientset, nil, testutils.CreateTestServiceMonitorClient(), "json", opts); err != nil {
 			t.Fatalf("Error calling GetUnusedMulti: %v", err)
 		}
 		if got, want := mutationNames(clientset, "persistentvolumes"), []string{"delete:test-pv"}; !reflect.DeepEqual(got, want) {
@@ -748,7 +748,7 @@ func TestGetUnusedMultiClearsFinalizersOnceUnderItsOwnName(t *testing.T) {
 	clientset.ClearActions()
 
 	opts := common.Opts{DeleteFlag: true, NoInteractive: true, GroupBy: "namespace"}
-	if _, err := GetUnusedMulti("cm", &filters.Options{}, clientset, nil, nil, "json", opts); err != nil {
+	if _, err := GetUnusedMulti("cm", &filters.Options{}, clientset, nil, testutils.CreateTestServiceMonitorClient(), "json", opts); err != nil {
 		t.Fatalf("Error calling GetUnusedMulti: %v", err)
 	}
 

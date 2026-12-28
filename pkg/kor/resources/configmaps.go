@@ -9,6 +9,7 @@ import (
 	"os"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	_ "k8s.io/client-go/plugin/pkg/client/auth/oidc"
 
@@ -119,7 +120,7 @@ func retrieveConfigMapNames(clientset kubernetes.Interface, namespace string, fi
 	return names, unusedConfigmapNames, nil
 }
 
-func processNamespaceCM(clientset kubernetes.Interface, namespace string, filterOpts *filters.Options, opts common.Opts) ([]core.ResourceInfo, error) {
+func processNamespaceCM(clientset kubernetes.Interface, monitorRefs *serviceMonitorReferences, namespace string, filterOpts *filters.Options, opts common.Opts) ([]core.ResourceInfo, error) {
 	volumesCM, envCM, envFromCM, envFromInitContainerCM, err := retrieveUsedCM(filterOpts.RequestContext(), clientset, namespace)
 	if err != nil {
 		return nil, err
@@ -134,6 +135,11 @@ func processNamespaceCM(clientset kubernetes.Interface, namespace string, filter
 	envFromCM = core.RemoveDuplicatesAndSort(envFromCM)
 	envFromInitContainerCM = core.RemoveDuplicatesAndSort(envFromInitContainerCM)
 
+	refs, err := monitorRefs.get(namespace)
+	if err != nil {
+		return nil, err
+	}
+
 	configMapNames, unusedConfigmapNames, err := retrieveConfigMapNames(clientset, namespace, filterOpts)
 	if err != nil {
 		return nil, err
@@ -145,6 +151,7 @@ func processNamespaceCM(clientset kubernetes.Interface, namespace string, filter
 		envCM,
 		envFromCM,
 		envFromInitContainerCM,
+		refs.configMaps,
 	}
 
 	for _, slice := range slicesToAppend {
@@ -177,10 +184,11 @@ func processNamespaceCM(clientset kubernetes.Interface, namespace string, filter
 	return diff, nil
 }
 
-func GetUnusedConfigmaps(filterOpts *filters.Options, clientset kubernetes.Interface, outputFormat string, opts common.Opts) (string, error) {
+func GetUnusedConfigmaps(filterOpts *filters.Options, clientset kubernetes.Interface, dynamicClient dynamic.Interface, outputFormat string, opts common.Opts) (string, error) {
 	resources := make(map[string]map[string][]core.ResourceInfo)
+	monitorRefs := newServiceMonitorReferences(filterOpts.RequestContext(), dynamicClient)
 	for _, namespace := range filterOpts.Namespaces(clientset) {
-		diff, err := processNamespaceCM(clientset, namespace, filterOpts, opts)
+		diff, err := processNamespaceCM(clientset, monitorRefs, namespace, filterOpts, opts)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Failed to process namespace %s: %v\n", namespace, err)
 			continue

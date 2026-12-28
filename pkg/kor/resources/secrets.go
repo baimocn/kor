@@ -13,6 +13,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	_ "k8s.io/client-go/plugin/pkg/client/auth/oidc"
 
@@ -230,7 +231,7 @@ func retrieveSecretNames(clientset kubernetes.Interface, namespace string, filte
 // processNamespaceSecret reports the unused Secrets of namespace. pvSecrets are
 // the Secrets of namespace referenced by PersistentVolumes, see
 // retrievePersistentVolumeSecrets.
-func processNamespaceSecret(clientset kubernetes.Interface, namespace string, pvSecrets []string, filterOpts *filters.Options, opts common.Opts) ([]core.ResourceInfo, error) {
+func processNamespaceSecret(clientset kubernetes.Interface, monitorRefs *serviceMonitorReferences, namespace string, pvSecrets []string, filterOpts *filters.Options, opts common.Opts) ([]core.ResourceInfo, error) {
 	envSecrets, envSecrets2, volumeSecrets, initContainerEnvSecrets, pullSecrets, tlsSecrets, err := retrieveUsedSecret(filterOpts.RequestContext(), clientset, namespace)
 	if err != nil {
 		return nil, err
@@ -242,6 +243,11 @@ func processNamespaceSecret(clientset kubernetes.Interface, namespace string, pv
 	initContainerEnvSecrets = core.RemoveDuplicatesAndSort(initContainerEnvSecrets)
 	pullSecrets = core.RemoveDuplicatesAndSort(pullSecrets)
 	tlsSecrets = core.RemoveDuplicatesAndSort(tlsSecrets)
+
+	refs, err := monitorRefs.get(namespace)
+	if err != nil {
+		return nil, err
+	}
 
 	secretNames, unusedSecretNames, err := retrieveSecretNames(clientset, namespace, filterOpts)
 	if err != nil {
@@ -257,6 +263,7 @@ func processNamespaceSecret(clientset kubernetes.Interface, namespace string, pv
 		tlsSecrets,
 		initContainerEnvSecrets,
 		pvSecrets,
+		refs.secrets,
 	}
 
 	for _, slice := range slicesToAppend {
@@ -281,14 +288,15 @@ func processNamespaceSecret(clientset kubernetes.Interface, namespace string, pv
 
 }
 
-func GetUnusedSecrets(filterOpts *filters.Options, clientset kubernetes.Interface, outputFormat string, opts common.Opts) (string, error) {
+func GetUnusedSecrets(filterOpts *filters.Options, clientset kubernetes.Interface, dynamicClient dynamic.Interface, outputFormat string, opts common.Opts) (string, error) {
 	resources := make(map[string]map[string][]core.ResourceInfo)
 	pvSecrets, err := retrievePersistentVolumeSecrets(filterOpts.RequestContext(), clientset)
 	if err != nil {
 		return "", err
 	}
+	monitorRefs := newServiceMonitorReferences(filterOpts.RequestContext(), dynamicClient)
 	for _, namespace := range filterOpts.Namespaces(clientset) {
-		diff, err := processNamespaceSecret(clientset, namespace, pvSecrets[namespace], filterOpts, opts)
+		diff, err := processNamespaceSecret(clientset, monitorRefs, namespace, pvSecrets[namespace], filterOpts, opts)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Failed to process namespace %s: %v\n", namespace, err)
 			continue
